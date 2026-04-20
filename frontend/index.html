@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SaveHer AI Lite — Women Safety Threat Analyzer</title>
+  <meta name="description" content="AI-powered platform to analyze harassment, abuse, and cyber threats. Get instant threat reports and learn how to report cybercrime in India." />
+  <meta name="keywords" content="women safety, cyber crime, harassment detector, AI safety, SaveHer" />
+  <meta property="og:title" content="SaveHer AI Lite — Women Safety Threat Analyzer" />
+  <meta property="og:description" content="Upload evidence and let AI detect threats instantly. Know your rights. Report cybercrime." />
+  <meta property="og:type" content="website" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ── BACKGROUND ORBS ────────────────────────────────────────────────── -->
+  <div class="bg-orb orb-1" aria-hidden="true"></div>
+  <div class="bg-orb orb-2" aria-hidden="true"></div>
+  <div class="bg-orb orb-3" aria-hidden="true"></div>
+
+  <!-- ── NAVBAR ─────────────────────────────────────────────────────────── -->
+  <header class="navbar" role="banner">
+    <div class="navbar-inner">
+      <div class="logo" aria-label="SaveHer AI Lite home">
+        <span class="logo-shield" aria-hidden="true">🛡️</span>
+        <span class="logo-text">SaveHer <span class="logo-accent">AI Lite</span></span>
+      </div>
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#analyzer" class="nav-link">Analyzer</a>
+        <a href="#report" class="nav-link">Report</a>
+        <a href="#how-to-report" class="nav-link">How to Report</a>
+      </nav>
+      <a href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer"
+         id="nav-report-btn" class="btn btn-danger btn-sm pulse-ring">
+        🚨 Report Cybercrime
+      </a>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- ── HERO ───────────────────────────────────────────────────────────── -->
+    <section class="hero" aria-labelledby="hero-heading">
+      <div class="hero-badge">🤖 Powered by Google Gemini AI</div>
+      <h1 id="hero-heading" class="hero-title">
+        Your Safety,<br />
+        <span class="gradient-text">Analyzed by AI</span>
+      </h1>
+      <p class="hero-sub">
+        Upload evidence of harassment, abuse, or threats. Our AI instantly
+        detects the risk level and tells you exactly what to do next.
+      </p>
+      <div class="hero-cta">
+        <a href="#analyzer" class="btn btn-primary btn-lg" id="hero-analyze-btn">Analyze Threat Now ↓</a>
+        <a href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer"
+           id="hero-report-btn" class="btn btn-outline btn-lg">Go to Cybercrime Portal →</a>
+      </div>
+      <div class="hero-stats" aria-label="Platform features">
+        <div class="stat-chip">⚡ Instant Analysis</div>
+        <div class="stat-chip">🔒 Private & Secure</div>
+        <div class="stat-chip">🇮🇳 Indian Cybercrime Guide</div>
+      </div>
+    </section>
+
+    <!-- ── ANALYZER SECTION ───────────────────────────────────────────────── -->
+    <section id="analyzer" class="section" aria-labelledby="analyzer-heading">
+      <div class="section-label">Step 1</div>
+      <h2 id="analyzer-heading" class="section-title">Upload Evidence &amp; Analyze</h2>
+      <p class="section-sub">Upload a screenshot, photo, or describe the incident. AI will classify the threat.</p>
+
+      <div class="card upload-card">
+        <!-- Upload Zone -->
+        <div id="upload-zone" class="upload-zone" role="button" tabindex="0"
+             aria-label="Click or drag and drop an image to upload">
+          <div class="upload-icon" aria-hidden="true">📁</div>
+          <div class="upload-title">Drop image here or <span class="upload-link">browse</span></div>
+          <div class="upload-hint">Supports JPG, PNG, WEBP, GIF · Max 8MB</div>
+          <input type="file" id="image-input" accept="image/*" class="visually-hidden"
+                 aria-label="Upload evidence image" />
+        </div>
+
+        <!-- Image Preview -->
+        <div id="preview-container" class="preview-container hidden" aria-live="polite">
+          <img id="image-preview" src="" alt="Selected evidence image preview" class="preview-img" />
+          <button id="remove-image-btn" class="remove-btn" aria-label="Remove selected image">✕ Remove</button>
+        </div>
+
+        <!-- Capture from Camera -->
+        <div class="divider-row">
+          <span class="divider-line" aria-hidden="true"></span>
+          <span class="divider-label">or</span>
+          <span class="divider-line" aria-hidden="true"></span>
+        </div>
+
+        <button id="camera-btn" class="btn btn-outline btn-full" aria-label="Capture image using device camera">
+          📷 Capture from Camera
+        </button>
+        <video id="camera-feed" class="camera-feed hidden" autoplay playsinline
+               aria-label="Camera preview"></video>
+        <div id="camera-controls" class="camera-controls hidden">
+          <button id="capture-btn" class="btn btn-primary" aria-label="Take photo">📸 Take Photo</button>
+          <button id="stop-camera-btn" class="btn btn-outline" aria-label="Stop camera">✕ Cancel</button>
+        </div>
+        <canvas id="capture-canvas" class="hidden" aria-hidden="true"></canvas>
+
+        <!-- Text Description -->
+        <div class="field-group">
+          <label for="text-input" class="field-label">Describe the Incident (optional)</label>
+          <textarea id="text-input" class="field-textarea" rows="4"
+                    placeholder="e.g. 'Someone is sending me threatening messages and demanding money…'"
+                    aria-describedby="text-hint"></textarea>
+          <div id="text-hint" class="field-hint">Adding a description improves AI accuracy.</div>
+        </div>
+
+        <!-- Analyze Button -->
+        <button id="analyze-btn" class="btn btn-primary btn-full btn-xl" aria-busy="false">
+          <span id="analyze-btn-text">🔍 Analyze Threat</span>
+          <span id="analyze-spinner" class="spinner hidden" aria-hidden="true"></span>
+        </button>
+
+        <!-- Error Banner -->
+        <div id="error-banner" class="error-banner hidden" role="alert" aria-live="assertive"></div>
+      </div>
+    </section>
+
+    <!-- ── RESULTS / REPORT SECTION ───────────────────────────────────────── -->
+    <section id="report" class="section hidden" aria-labelledby="report-heading" aria-live="polite">
+      <div class="section-label">Step 2</div>
+      <h2 id="report-heading" class="section-title">Threat Analysis Report</h2>
+
+      <!-- Risk Level Badge -->
+      <div id="risk-badge-container" class="risk-badge-wrap">
+        <div id="risk-badge" class="risk-badge" role="status" aria-label="Risk level"></div>
+      </div>
+
+      <!-- Result Cards Grid -->
+      <div class="results-grid">
+        <div class="result-card" id="card-threat">
+          <div class="result-icon" aria-hidden="true">⚠️</div>
+          <div class="result-label">Threat Type</div>
+          <div id="res-threat" class="result-value">—</div>
+        </div>
+        <div class="result-card" id="card-evidence">
+          <div class="result-icon" aria-hidden="true">🔬</div>
+          <div class="result-label">Evidence Strength</div>
+          <div id="res-evidence" class="result-value">—</div>
+        </div>
+        <div class="result-card report-card" id="card-should-report">
+          <div class="result-icon" aria-hidden="true">📋</div>
+          <div class="result-label">Should Report?</div>
+          <div id="res-should-report" class="result-value">—</div>
+        </div>
+        <div class="result-card" id="card-time">
+          <div class="result-icon" aria-hidden="true">🕐</div>
+          <div class="result-label">Analyzed At</div>
+          <div id="res-time" class="result-value">—</div>
+        </div>
+      </div>
+
+      <!-- Summary + Action -->
+      <div class="card summary-card" style="margin-bottom: 1rem;">
+        <h3 class="summary-title">📝 AI Summary</h3>
+        <p id="res-summary" class="summary-text">—</p>
+        
+        <div id="urgency-container" class="action-box" style="margin-bottom: 1rem; background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.25);">
+          <div class="action-icon" aria-hidden="true">⚠️</div>
+          <div>
+            <div class="action-label" style="color: var(--clr-warning);">Urgency Note</div>
+            <p id="res-urgency" class="action-text">—</p>
+          </div>
+        </div>
+
+        <div class="action-box">
+          <div class="action-icon" aria-hidden="true">✅</div>
+          <div>
+            <div class="action-label">Recommended Action</div>
+            <p id="res-action" class="action-text">—</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Advanced Details -->
+      <div class="card summary-card">
+        <h3 class="summary-title">⚖️ Legal & Reporting Details</h3>
+        
+        <div style="margin-bottom: 1.5rem;">
+          <div class="action-label" style="color: var(--clr-text-2); margin-bottom: 0.5rem;">Applicable Laws (India)</div>
+          <ul id="res-laws" style="list-style-type: none; padding: 0; color: var(--clr-text); font-size: 0.95rem;">
+            <!-- Rendered dynamically -->
+          </ul>
+        </div>
+        
+        <div style="margin-bottom: 1.5rem;">
+          <div class="action-label" style="color: var(--clr-text-2); margin-bottom: 0.5rem;">Key Complaint Points</div>
+          <ul id="res-complaints" style="list-style-type: disc; padding-left: 1.2rem; color: var(--clr-text); font-size: 0.95rem; line-height: 1.6;">
+            <!-- Rendered dynamically -->
+          </ul>
+        </div>
+        
+        <div>
+          <div class="action-label" style="color: var(--clr-text-2); margin-bottom: 0.5rem;">Platform Report Steps</div>
+          <p id="res-platform-steps" class="action-text" style="color: var(--clr-text); font-size: 0.95rem;">—</p>
+        </div>
+      </div>
+
+      <!-- Report Actions -->
+      <div class="report-actions">
+        <button id="download-report-btn" class="btn btn-primary btn-lg" aria-label="Download PDF report">
+          📄 Download Report (PDF)
+        </button>
+        <a href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer"
+           id="report-cybercrime-btn" class="btn btn-danger btn-lg">
+          🚨 Report on Cybercrime Portal
+        </a>
+        <button id="analyze-again-btn" class="btn btn-outline btn-lg" aria-label="Analyze another incident">
+          🔄 Analyze Another
+        </button>
+      </div>
+    </section>
+
+    <!-- ── HOW TO REPORT ───────────────────────────────────────────────────── -->
+    <section id="how-to-report" class="section" aria-labelledby="guide-heading">
+      <div class="section-label">Step 3</div>
+      <h2 id="guide-heading" class="section-title">How to Report Cybercrime in India</h2>
+      <p class="section-sub">Follow these steps to file an official complaint with the National Cyber Crime Reporting Portal.</p>
+
+      <div class="steps-grid">
+        <div class="step-card" role="article">
+          <div class="step-number" aria-hidden="true">1</div>
+          <div class="step-icon" aria-hidden="true">📸</div>
+          <h3 class="step-title">Collect Evidence</h3>
+          <p class="step-desc">Take screenshots of the threatening messages, images, profiles, or any digital evidence. Note down dates and times.</p>
+        </div>
+        <div class="step-card" role="article">
+          <div class="step-number" aria-hidden="true">2</div>
+          <div class="step-icon" aria-hidden="true">🌐</div>
+          <h3 class="step-title">Visit Cybercrime Portal</h3>
+          <p class="step-desc">Go to <strong>cybercrime.gov.in</strong> and click "Report Other Cyber Crime" for harassment, blackmail, or threats.</p>
+        </div>
+        <div class="step-card" role="article">
+          <div class="step-number" aria-hidden="true">3</div>
+          <div class="step-icon" aria-hidden="true">📝</div>
+          <h3 class="step-title">Fill the Complaint</h3>
+          <p class="step-desc">Enter your personal details, describe the incident, select the crime category, and upload your evidence.</p>
+        </div>
+        <div class="step-card" role="article">
+          <div class="step-number" aria-hidden="true">4</div>
+          <div class="step-icon" aria-hidden="true">📞</div>
+          <h3 class="step-title">Helpline Numbers</h3>
+          <p class="step-desc">Call <strong>1930</strong> (National Cyber Crime Helpline) or <strong>100</strong> (Police). Women can also dial <strong>181</strong> for Women Helpline.</p>
+        </div>
+        <div class="step-card" role="article">
+          <div class="step-number" aria-hidden="true">5</div>
+          <div class="step-icon" aria-hidden="true">🏛️</div>
+          <h3 class="step-title">Visit Local Police</h3>
+          <p class="step-desc">File an FIR at your nearest police station under IT Act Sections 66A, 66C, 67, or IPC Sections 354A, 506 for threats.</p>
+        </div>
+        <div class="step-card" role="article">
+          <div class="step-number" aria-hidden="true">6</div>
+          <div class="step-icon" aria-hidden="true">⚖️</div>
+          <h3 class="step-title">Know Your Rights</h3>
+          <p class="step-desc">You have the right to an FIR copy, anonymous complaint, and legal aid. Do not delete evidence before filing.</p>
+        </div>
+      </div>
+
+      <div class="cta-banner">
+        <div class="cta-banner-content">
+          <span class="cta-banner-icon" aria-hidden="true">🛡️</span>
+          <div>
+            <div class="cta-banner-title">Ready to Report?</div>
+            <div class="cta-banner-sub">The National Cyber Crime Reporting Portal is available 24/7</div>
+          </div>
+        </div>
+        <a href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer"
+           id="bottom-report-btn" class="btn btn-danger btn-lg">
+          🚨 Report Now on cybercrime.gov.in
+        </a>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ── FOOTER ─────────────────────────────────────────────────────────── -->
+  <footer class="footer" role="contentinfo">
+    <div class="footer-inner">
+      <div class="footer-logo">🛡️ SaveHer AI Lite</div>
+      <p class="footer-text">
+        This tool helps detect threats using AI. In an emergency, always call
+        <strong>112</strong> (Emergency) or <strong>1930</strong> (Cyber Crime Helpline).
+      </p>
+      <div class="footer-links">
+        <a href="https://cybercrime.gov.in" target="_blank" rel="noopener noreferrer" class="footer-link">cybercrime.gov.in</a>
+        <a href="https://www.ncw.nic.in" target="_blank" rel="noopener noreferrer" class="footer-link">NCW (Women Commission)</a>
+        <a href="https://nalsa.gov.in" target="_blank" rel="noopener noreferrer" class="footer-link">NALSA (Legal Aid)</a>
+      </div>
+      <p class="footer-copy">© 2025 SaveHer AI Lite. Built for women's safety. Not a substitute for legal advice.</p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
