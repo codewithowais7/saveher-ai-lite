@@ -1,4 +1,3 @@
-require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const multer = require("multer");
@@ -8,66 +7,70 @@ const app = express();
 const PORT = process.env.PORT || 8080;
 
 // ── CORS ──────────────────────────────────────────────────────────────────────
+// In Cloud Run: set ALLOWED_ORIGIN env var to your frontend URL
+// e.g. "https://storage.googleapis.com,https://your-app.web.app"
 const allowedOrigins = process.env.ALLOWED_ORIGIN
   ? process.env.ALLOWED_ORIGIN.split(",").map((o) => o.trim())
-  : ["http://localhost:3000", "http://127.0.0.1:5500"];
+  : [];
 
 app.use(
   cors({
     origin: (origin, cb) => {
-      // Allow requests with no origin (e.g. mobile apps, curl) or file:// requests ('null' origin)
-      if (!origin || origin === "null" || allowedOrigins.includes(origin)) return cb(null, true);
-      cb(new Error("Not allowed by CORS"));
+      // Allow: no origin (curl/mobile), 'null' (file://), or whitelisted origins
+      if (!origin || origin === "null" || allowedOrigins.includes(origin)) {
+        return cb(null, true);
+      }
+      cb(new Error(`CORS: origin '${origin}' not allowed`));
     },
     methods: ["GET", "POST", "OPTIONS"],
     allowedHeaders: ["Content-Type"],
   })
 );
 
-app.use(express.json({ limit: "10mb" }));
+// Parse JSON bodies (not used for multipart, but keep for health checks etc.)
+app.use(express.json({ limit: "1mb" }));
 
-// ── Multer (memory storage – no disk writes needed) ───────────────────────────
+// ── Multer — memory storage, no temp files ───────────────────────────────────
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024 }, // 8 MB max
-  fileFilter: (_, file, cb) => {
+  limits: { fileSize: 8 * 1024 * 1024 }, // 8 MB
+  fileFilter: (_req, file, cb) => {
     const allowed = ["image/jpeg", "image/png", "image/webp", "image/gif"];
-    allowed.includes(file.mimetype)
-      ? cb(null, true)
-      : cb(new Error("Only JPEG, PNG, WEBP and GIF images are supported."));
+    if (allowed.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Only JPEG, PNG, WEBP, and GIF images are supported."));
+    }
   },
 });
 
-// ── Gemini client ─────────────────────────────────────────────────────────────
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
+// ── Gemini client — initialised once at startup ───────────────────────────────
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
+const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
+// ── System prompt ─────────────────────────────────────────────────────────────
 const SYSTEM_PROMPT = `You are an expert cybercrime legal analyst specializing in Indian law.
 Analyze the following harassment content (extracted from image or user text) with precision.
 
-Perform deep analysis and respond ONLY in this exact JSON format, no markdown, no extra text:
+Respond ONLY in this exact JSON format — no markdown fences, no extra text:
 {
-  "harassment_type": "one of: Threat | Abuse | Sexual Harassment | Stalking | Blackmail | Impersonation | Spam | Morphed Content | None",
-  "severity": "one of: Low | Medium | High | Critical",
-  "suggested_action": "one of: Ignore | Block | Report to Platform | File Police Complaint | Immediate Action Required",
+  "harassment_type": "Threat | Abuse | Sexual Harassment | Stalking | Blackmail | Impersonation | Spam | Morphed Content | None",
+  "severity": "Low | Medium | High | Critical",
+  "suggested_action": "Ignore | Block | Report to Platform | File Police Complaint | Immediate Action Required",
   "summary": "3-4 sentences describing exactly what happened and why it is harmful",
   "applicable_laws": [
-    {
-      "act": "IT Act 2000",
-      "section": "Section 66C",
-      "description": "Identity theft"
-    }
+    { "act": "IT Act 2000", "section": "Section 66A", "description": "Offensive/threatening electronic messages" }
   ],
   "complaint_points": [
     "Specific evidence point 1 with exact quote if available",
-    "Specific evidence point 2",
-    "Specific evidence point 3"
+    "Specific evidence point 2"
   ],
-  "platform_report_steps": "Brief instructions on how to report this on the platform where harassment occurred",
+  "platform_report_steps": "Brief step-by-step instructions to report on the platform where harassment occurred",
   "urgency_note": "One sentence on how urgent this matter is",
   "should_report": true
 }
 
-For applicable_laws, pick ALL relevant ones from this list based on actual content:
+Pick ALL relevant laws from:
 - IT Act 2000 Section 66A: Offensive/threatening electronic messages
 - IT Act 2000 Section 66C: Identity theft / impersonation
 - IT Act 2000 Section 66E: Privacy violation / morphed images
@@ -81,143 +84,126 @@ For applicable_laws, pick ALL relevant ones from this list based on actual conte
 - IPC Section 503: Criminal intimidation / threats
 - IPC Section 506: Punishment for criminal intimidation
 - IPC Section 507: Anonymous criminal threats
-- IPC Section 509: Words or gestures insulting modesty of a woman
+- IPC Section 509: Insulting modesty of a woman
 - POCSO Act: If victim is a minor
 - Protection of Women from Domestic Violence Act: If from intimate partner
 
-Only include sections that are genuinely applicable. Do not include irrelevant ones.`;
+Only include genuinely applicable sections. Do NOT hallucinate.`;
 
-// ── Helper: convert buffer to Gemini inline part ──────────────────────────────
-function bufferToGenerativePart(buffer, mimeType) {
-  return {
-    inlineData: {
-      data: buffer.toString("base64"),
-      mimeType,
-    },
-  };
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function toInlinePart(buffer, mimeType) {
+  return { inlineData: { data: buffer.toString("base64"), mimeType } };
 }
 
-// ── Helper: parse Gemini's JSON safely ───────────────────────────────────────
-function parseGeminiJSON(text) {
-  // Strip possible markdown fences
+function parseJSON(text) {
   const cleaned = text
-    .replace(/```json\s*/gi, "")
-    .replace(/```\s*/g, "")
+    .replace(/^```json\s*/i, "")
+    .replace(/^```\s*/i, "")
+    .replace(/```\s*$/i, "")
     .trim();
   return JSON.parse(cleaned);
 }
 
 // ── Routes ────────────────────────────────────────────────────────────────────
 
-// Health check
-app.get("/", (req, res) => {
+app.get("/", (_req, res) => {
   res.json({ status: "ok", service: "SaveHer AI Lite API", version: "1.0.0" });
 });
 
-app.get("/health", (req, res) => {
+app.get("/health", (_req, res) => {
   res.json({ status: "healthy", timestamp: new Date().toISOString() });
 });
 
-// ── POST /analyze ─────────────────────────────────────────────────────────────
-// Accepts multipart/form-data with optional "image" file + optional "text" field
+// POST /analyze — multipart/form-data: optional "image" file + optional "text"
 app.post("/analyze", upload.single("image"), async (req, res) => {
+  // 1. Guard: API key must be present
+  if (!GEMINI_API_KEY) {
+    return res.status(500).json({ error: "GEMINI_API_KEY is not configured on the server." });
+  }
+
+  // 2. Guard: must have at least image or text
+  const userText = (req.body && req.body.text) ? req.body.text.trim() : "";
+  const hasImage = !!req.file;
+
+  if (!hasImage && !userText) {
+    return res.status(400).json({ error: "Please provide an image or a description to analyze." });
+  }
+
   try {
-    if (!process.env.GEMINI_API_KEY) {
-      return res
-        .status(500)
-        .json({ error: "API key not configured on server." });
-    }
-
-    const userText = req.body.text || "";
-    const hasImage = !!req.file;
-
-    if (!hasImage && !userText.trim()) {
-      return res
-        .status(400)
-        .json({ error: "Please provide an image or text to analyze." });
-    }
-
     const model = genAI.getGenerativeModel({
       model: "gemini-2.0-flash",
       generationConfig: {
-        // Note: responseMimeType removed — incompatible with multimodal (image) requests
         temperature: 0.2,
         maxOutputTokens: 2048,
       },
     });
 
-    // Build prompt parts
+    // Build content parts
     const parts = [{ text: SYSTEM_PROMPT }];
+    if (hasImage) parts.push(toInlinePart(req.file.buffer, req.file.mimetype));
+    if (userText)  parts.push({ text: `\n\nUser description:\n${userText}` });
 
-    if (hasImage) {
-      parts.push(bufferToGenerativePart(req.file.buffer, req.file.mimetype));
-    }
-
-    if (userText.trim()) {
-      parts.push({ text: `\n\nUser-provided text/description:\n${userText}` });
-    }
-
-    const result = await model.generateContent(parts);
+    const result  = await model.generateContent(parts);
     const rawText = result.response.text();
 
     let analysis;
     try {
-      analysis = parseGeminiJSON(rawText);
+      analysis = parseJSON(rawText);
     } catch {
-      // Fallback if JSON parse fails
+      console.error("[/analyze] JSON parse failed. Raw:", rawText.slice(0, 200));
       return res.status(502).json({
         error: "AI returned an unexpected format. Please try again.",
-        raw: rawText.slice(0, 300),
       });
     }
 
     // Attach metadata
     analysis.analyzed_at = new Date().toISOString();
-    analysis.has_image = hasImage;
+    analysis.has_image   = hasImage;
 
     return res.json({ success: true, analysis });
-  } catch (err) {
-    const msg = err.message || String(err);
-    console.error("[/analyze] Error:", msg);
 
-    if (msg.includes("API_KEY_INVALID") || msg.includes("API key")) {
-      return res.status(401).json({ error: "Invalid Gemini API key. Please check your .env file." });
+  } catch (err) {
+    const msg = (err && err.message) ? err.message : String(err);
+    console.error("[/analyze] Gemini error:", msg);
+
+    if (msg.includes("API_KEY_INVALID") || msg.includes("API key not valid")) {
+      return res.status(401).json({ error: "Invalid Gemini API key." });
     }
-    if (msg.includes("RESOURCE_EXHAUSTED") || msg.includes("quota")) {
-      return res.status(429).json({ error: "Gemini API quota exceeded. Please wait and try again." });
+    if (msg.includes("RESOURCE_EXHAUSTED") || msg.includes("quota") || msg.includes("429")) {
+      return res.status(429).json({ error: "Gemini API quota exceeded. Please wait a moment and try again." });
     }
     if (msg.includes("SAFETY") || msg.includes("safety")) {
       return res.status(422).json({
-        error: "Content was blocked by safety filters.",
+        success: true,
         analysis: {
-          harassment_type: "Blocked by Safety Filter",
+          harassment_type: "Blocked — Sensitive Content",
           severity: "High",
-          summary: "The uploaded content was flagged by AI safety systems. This may indicate highly sensitive or explicit material.",
           suggested_action: "File Police Complaint",
+          summary: "The content was automatically blocked by AI safety filters, which typically indicates highly sensitive or explicit material that requires immediate attention.",
           applicable_laws: [],
-          complaint_points: ["Content was automatically blocked by safety filters."],
-          platform_report_steps: "Report this content directly to the National Cyber Crime Portal at cybercrime.gov.in.",
-          urgency_note: "Review manually to determine if immediate police action is required.",
+          complaint_points: ["Content blocked by AI safety filters — treat as high-priority evidence."],
+          platform_report_steps: "Report directly at cybercrime.gov.in and contact helpline 1930.",
+          urgency_note: "Treat this as high urgency — seek legal help immediately.",
           should_report: true,
           analyzed_at: new Date().toISOString(),
-          has_image: !!req.file,
+          has_image: hasImage,
         },
       });
     }
 
-    return res.status(500).json({ error: `Server error: ${msg.slice(0, 120)}` });
+    return res.status(500).json({ error: `Analysis error: ${msg.slice(0, 150)}` });
   }
 });
 
-// ── Global error handler ──────────────────────────────────────────────────────
-app.use((err, req, res, _next) => {
-  console.error("[Global Error]", err.message);
-  res.status(err.status || 500).json({ error: err.message || "Server error" });
+// ── Global error handler (catches multer errors etc.) ─────────────────────────
+app.use((err, _req, res, _next) => {
+  console.error("[Global]", err.message);
+  res.status(err.status || 400).json({ error: err.message || "Bad request" });
 });
 
 // ── Start ─────────────────────────────────────────────────────────────────────
-app.listen(PORT, () => {
-  console.log(`✅  SaveHer AI Lite API running on port ${PORT}`);
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`✅  SaveHer AI Lite API listening on 0.0.0.0:${PORT}`);
 });
 
 module.exports = app;
